@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="💪 Jelle's Fitness" />
+  <title>💪 Jelle's Fitness</title>
+  <style>* {margin:0;padding:0;box-sizing:border-box} body {background:#0A0A0F}</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script>
+    window.storage = {
+      get: async (key) => { try { const v = localStorage.getItem(key); return v ? {key, value: v} : null } catch { return null } },
+      set: async (key, value) => { try { localStorage.setItem(key, String(value)); return {key, value} } catch { return null } },
+      delete: async (key) => { try { localStorage.removeItem(key); return {key, deleted: true} } catch { return null } },
+      list: async (prefix) => { try { const keys = Object.keys(localStorage).filter(k => !prefix || k.startsWith(prefix)); return {keys} } catch { return {keys: []} } }
+    };
+  </script>
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useRef, useCallback } = React;
+    
+const EXERCISE_INFO = {
+  "Incline Chest Press Machine": { tip: "Zit rechtop, duw schuin omhoog. Schouderbladen naar achteren geknepen. Laat langzaam zakken voor maximale rek.", youtube: "https://www.youtube.com/results?search_query=incline+chest+press+machine+technique" },
+  "Chest Press": { tip: "Kies de converging variant. Borst vooruit, schouderbladen samen. Duw recht naar voren.", youtube: "https://www.youtube.com/results?search_query=chest+press+machine+converging+technique" },
+  "Fly Machine": { tip: "Rek volledig uit, sluit de armen niet helemaal. Focus op de rek in de borst. Licht gebogen ellebogen.", youtube: "https://www.youtube.com/results?search_query=pec+deck+fly+machine+technique" },
+  "Chest Supported Row Machine (upper)": { tip: "Horizontale grip, trek naar je borst. Focus op upper back. Kneep aan het einde, laat langzaam terug.", youtube: "https://www.youtube.com/results?search_query=chest+supported+row+upper+back+technique" },
+  "Cable Y-Raise": { tip: "Rug naar kabelstation. Trek in Y-vorm omhoog. Focus op achterste schouder en upper traps.", youtube: "https://www.youtube.com/results?search_query=cable+Y+raise+technique" },
+  "Rear Delt Fly Machine": { tip: "Gezicht naar machine. Trek hendels naar achteren. Focus op achterste schouder, niet op rug.", youtube: "https://www.youtube.com/results?search_query=rear+delt+fly+machine+technique" },
+  "Cable Cross Tricep Extensions": { tip: "Ellebogen gefixeerd. Alleen onderarm beweegt. Strek volledig uit voor maximale tricep activatie.", youtube: "https://www.youtube.com/results?search_query=cable+overhead+tricep+extension+technique" },
+  "Hack Squat": { tip: "Voeten smal en laag voor quad focus. Daal diep, rug plat tegen machine. Duw door hielen.", youtube: "https://www.youtube.com/results?search_query=hack+squat+quad+focus+technique" },
+  "Leg Press (quad focus)": { tip: "Voeten smal en laag. Daal tot 90 graden, duw terug zonder knieën te locken.", youtube: "https://www.youtube.com/results?search_query=leg+press+quad+focus+foot+position" },
+  "Leg Curl Variant": { tip: "Curl volledig omhoog, houd even vast. Laat langzaam zakken (2-3 sec). Heupen plat houden.", youtube: "https://www.youtube.com/results?search_query=leg+curl+machine+technique" },
+  "Standing Calf Raise": { tip: "2 seconden pauze onderin! Volledig strekken bovenin. Volledig bewegingsbereik voor maximale rek.", youtube: "https://www.youtube.com/results?search_query=standing+calf+raise+full+range+technique" },
+  "Seated Calf Raise": { tip: "2 seconden pauze onderin! Traint de soleus (diepe kuitspier). Volledige rek onderaan.", youtube: "https://www.youtube.com/results?search_query=seated+calf+raise+technique" },
+  "Leg Extension Variant": { tip: "Strek volledig uit, houd 1 sec vast. Laat langzaam zakken. Heupen plat op stoel.", youtube: "https://www.youtube.com/results?search_query=leg+extension+machine+technique" },
+  "Buikspier Machine": { tip: "Crunch vanuit de buik, niet nek. Rond je onderrug, houd even vast. Langzaam terug.", youtube: "https://www.youtube.com/results?search_query=ab+crunch+machine+technique" },
+  "Pullups/Chinups": { tip: "Voeg gewicht toe wanneer 6-8 reps makkelijk gaat. Hang volledig door, trek tot kin boven stang.", youtube: "https://www.youtube.com/results?search_query=weighted+pullup+chinup+technique" },
+  "Lat Pulldown overhand": { tip: "Brede greep, trek naar borst. Licht achterover, lats samenknijpen onderaan. Langzaam omhoog.", youtube: "https://www.youtube.com/results?search_query=lat+pulldown+overhand+wide+grip+technique" },
+  "Chest Supported Row Machine (lat)": { tip: "Verticale grip. Trek richting heupen voor lat focus. Elleboog dicht langs lichaam.", youtube: "https://www.youtube.com/results?search_query=chest+supported+row+lat+focus+vertical+grip" },
+  "Bayesian Bicep Curl": { tip: "Rug naar kabelstation, kabel laag. Trek naar achteren en omhoog. Maximale rek onderaan is het punt.", youtube: "https://www.youtube.com/results?search_query=bayesian+curl+cable+technique" },
+  "RDL": { tip: "Bekijk eerst beide RDL-video's! Stang dicht bij benen, heupen naar achteren. Rug recht, knie licht gebogen.", youtube: "https://www.youtube.com/results?search_query=romanian+deadlift+RDL+technique" },
+  "Rear Foot Elevated Split Squat": { tip: "1 arm vasthouden, dumbbell andere arm. Voorste knie in lijn met voet. Langzaam dalen.", youtube: "https://www.youtube.com/results?search_query=bulgarian+split+squat+dumbbell+technique" },
+  "Leg Press (glute focus)": { tip: "Voeten hoog en breed voor glute focus. Heupen volledig zakken voor maximale rek. Duw door hielen.", youtube: "https://www.youtube.com/results?search_query=leg+press+glute+focus+high+foot+position" },
+  "Shoulder Press Machine": { tip: "Zit rechtop, duw recht omhoog. Rug plat tegen rugleuning. Stop net voor ellebogen locken.", youtube: "https://www.youtube.com/results?search_query=shoulder+press+machine+technique" },
+  "Bicep Curl Machine": { tip: "Ellebogen op kussen, curl volledig omhoog. Langzaam zakken voor volledige rek. Geen swing.", youtube: "https://www.youtube.com/results?search_query=bicep+curl+machine+technique" },
+};
+
+const WORKOUTS = {
+  A: { name: "Chest Focused Upper", emoji: "💪", color: "#FF6B35", exercises: [
+    { id: "A1", name: "Incline Chest Press Machine", sets: 3, reps: "6-8" },
+    { id: "A2", name: "Chest Press", sets: 3, reps: "6-8" },
+    { id: "A3", name: "Fly Machine", sets: 3, reps: "8-12" },
+    { id: "A4", name: "Chest Supported Row Machine (upper)", sets: 3, reps: "6-8" },
+    { id: "A5", name: "Cable Y-Raise", sets: 3, reps: "8-12" },
+    { id: "A6", name: "Rear Delt Fly Machine", sets: 3, reps: "8-12" },
+    { id: "A7", name: "Cable Cross Tricep Extensions", sets: 3, reps: "8-12" },
+  ]},
+  B: { name: "Quad Focused Legs", emoji: "🦵", color: "#4ECDC4", exercises: [
+    { id: "B1", name: "Hack Squat", sets: 3, reps: "6-8" },
+    { id: "B2", name: "Leg Press (quad focus)", sets: 3, reps: "8-10" },
+    { id: "B3", name: "Leg Curl Variant", sets: 3, reps: "8-12" },
+    { id: "B4", name: "Standing Calf Raise", sets: 3, reps: "6-8" },
+    { id: "B5", name: "Seated Calf Raise", sets: 3, reps: "8-12" },
+    { id: "B6", name: "Leg Extension Variant", sets: 3, reps: "8-12" },
+    { id: "B7", name: "Buikspier Machine", sets: 3, reps: "8-12" },
+  ]},
+  C: { name: "Back Focused Upper", emoji: "🏋️", color: "#A855F7", exercises: [
+    { id: "C1", name: "Pullups/Chinups", sets: 3, reps: "6-8" },
+    { id: "C2", name: "Lat Pulldown overhand", sets: 3, reps: "6-8" },
+    { id: "C3", name: "Chest Supported Row Machine (lat)", sets: 3, reps: "6-8" },
+    { id: "C4", name: "Incline Chest Press Machine", sets: 3, reps: "6-8" },
+    { id: "C5", name: "Rear Delt Fly Machine", sets: 3, reps: "8-12" },
+    { id: "C6", name: "Cable Y-Raise", sets: 3, reps: "8-12" },
+    { id: "C7", name: "Bayesian Bicep Curl", sets: 3, reps: "10-15" },
+  ]},
+  D: { name: "Glute/Ham Focused Legs", emoji: "🍑", color: "#F59E0B", exercises: [
+    { id: "D1", name: "RDL", sets: 3, reps: "6-8" },
+    { id: "D2", name: "Rear Foot Elevated Split Squat", sets: 3, reps: "8-12" },
+    { id: "D3", name: "Leg Press (glute focus)", sets: 3, reps: "8-12" },
+    { id: "D4", name: "Leg Curl Variant", sets: 3, reps: "8-12" },
+    { id: "D5", name: "Standing Calf Raise", sets: 3, reps: "6-8" },
+    { id: "D6", name: "Seated Calf Raise", sets: 3, reps: "8-12" },
+    { id: "D7", name: "Buikspier Machine", sets: 3, reps: "8-12" },
+  ]},
+  E: { name: "Schouders/Armen", emoji: "🎯", color: "#10B981", exercises: [
+    { id: "E1", name: "Shoulder Press Machine", sets: 3, reps: "6-8" },
+    { id: "E2", name: "Cable Cross Tricep Extensions", sets: 3, reps: "8-12" },
+    { id: "E3", name: "Bicep Curl Machine", sets: 3, reps: "8-12" },
+    { id: "E4", name: "Rear Delt Fly Machine", sets: 3, reps: "8-12" },
+    { id: "E5", name: "Lat Pulldown overhand", sets: 3, reps: "8-12" },
+    { id: "E6", name: "Incline Chest Press Machine", sets: 3, reps: "8-12" },
+    { id: "E7", name: "Cable Y-Raise", sets: 3, reps: "8-12" },
+  ]},
+};
+
+const STORAGE_KEY = "jelle_fitness_v2";
+
+async function loadData() {
+  try {
+    const result = await window.storage.get(STORAGE_KEY);
+    return result ? JSON.parse(result.value) : { sessions: {} };
+  } catch { return { sessions: {} }; }
+}
+
+async function saveData(data) {
+  try { await window.storage.set(STORAGE_KEY, JSON.stringify(data)); } catch {}
+}
+
+function App() {
+  const [view, setView] = useState("home");
+  const [data, setData] = useState({ sessions: {} });
+  const [loaded, setLoaded] = useState(false);
+  const [activeSession, setActiveSession] = useState(null);
+  const [historyDay, setHistoryDay] = useState("A");
+
+  useEffect(() => {
+    loadData().then(d => { setData(d); setLoaded(true); });
+  }, []);
+
+  useEffect(() => {
+    if (loaded) saveData(data);
+  }, [data, loaded]);
+
+  function getLastEntry(dayKey, exId) {
+    const daySessions = Object.entries(data.sessions)
+      .filter(([, s]) => s.day === dayKey)
+      .sort((a, b) => b[0].localeCompare(a[0]));
+    if (!daySessions.length) return null;
+    return daySessions[0][1].sets?.[exId] || null;
+  }
+
+  function startWorkout(dayKey) {
+    const workout = WORKOUTS[dayKey];
+    const sets = {};
+    workout.exercises.forEach(ex => {
+      const last = getLastEntry(dayKey, ex.id);
+      sets[ex.id] = Array.from({ length: ex.sets }, (_, i) => ({
+        weight: last ? last[i]?.weight || "" : "",
+        reps: last ? last[i]?.reps || "" : "",
+        done: false,
+      }));
+    });
+    setActiveSession({ day: dayKey, date: new Date().toISOString().slice(0, 10), sets });
+    setView("workout");
+  }
+
+  function updateSet(exId, setIdx, field, value) {
+    setActiveSession(prev => {
+      const s = { ...prev, sets: { ...prev.sets } };
+      s.sets[exId] = prev.sets[exId].map((r, i) => i === setIdx ? { ...r, [field]: value } : r);
+      return s;
+    });
+  }
+
+  function toggleSetDone(exId, setIdx) {
+    setActiveSession(prev => {
+      const s = { ...prev, sets: { ...prev.sets } };
+      s.sets[exId] = prev.sets[exId].map((r, i) => i === setIdx ? { ...r, done: !r.done } : r);
+      return s;
+    });
+  }
+
+  function finishWorkout() {
+    const key = `${activeSession.date}_${activeSession.day}`;
+    setData(prev => ({ ...prev, sessions: { ...prev.sessions, [key]: { day: activeSession.day, date: activeSession.date, sets: activeSession.sets } } }));
+    setActiveSession(null);
+    setView("home");
+  }
+
+  if (!loaded) return (
+    <div style={{ minHeight: "100vh", background: "#0A0A0F", display: "flex", alignItems: "center", justifyContent: "center", color: "#444", fontFamily: "sans-serif" }}>
+      Laden...
+    </div>
+  );
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0A0A0F", color: "#F0F0F5", fontFamily: "'DM Sans', sans-serif", maxWidth: 480, margin: "0 auto" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Bebas+Neue&display=swap');
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+        .card { transition: transform 0.15s; cursor: pointer; }
+        .card:active { transform: scale(0.97); }
+        .btn { cursor: pointer; border: none; }
+        .btn:active { transform: scale(0.96); }
+        a { text-decoration: none; }
+      `}</style>
+      {view === "home" && <HomeView data={data} onStart={startWorkout} onHistory={() => setView("history")} />}
+      {view === "workout" && activeSession && <WorkoutView session={activeSession} onUpdate={updateSet} onToggle={toggleSetDone} onFinish={finishWorkout} onBack={() => setView("home")} />}
+      {view === "history" && <HistoryView data={data} onBack={() => setView("home")} historyDay={historyDay} setHistoryDay={setHistoryDay} />}
+    </div>
+  );
+}
+
+function HomeView({ data, onStart, onHistory }) {
+  const recent = Object.entries(data.sessions).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3);
+  return (
+    <div style={{ paddingBottom: 40 }}>
+      <div style={{ padding: "48px 24px 28px", background: "linear-gradient(160deg, #141420 0%, #0A0A0F 100%)" }}>
+        <div style={{ fontSize: 11, color: "#444", letterSpacing: "0.2em", textTransform: "uppercase", marginBottom: 6 }}>Jelle's Training</div>
+        <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 48, letterSpacing: "0.05em", lineHeight: 1, color: "#F0F0F5", marginBottom: 4 }}>VANDAAG<br /><span style={{ color: "#FF6B35" }}>TRAINEN?</span></h1>
+        <div style={{ fontSize: 13, color: "#555", marginTop: 8 }}>{new Date().toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</div>
+      </div>
+
+      {recent.length > 0 && (
+        <div style={{ padding: "20px 20px 0" }}>
+          <div style={{ fontSize: 10, color: "#444", letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 10 }}>Recent</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            {recent.map(([key, s]) => (
+              <div key={key} style={{ background: "#111118", border: `1px solid ${WORKOUTS[s.day].color}25`, borderRadius: 12, padding: "10px 12px", flex: 1, textAlign: "center" }}>
+                <div style={{ fontSize: 20 }}>{WORKOUTS[s.day].emoji}</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: WORKOUTS[s.day].color, marginTop: 2 }}>{s.day}</div>
+                <div style={{ fontSize: 10, color: "#444", marginTop: 2 }}>{new Date(s.date).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ padding: "20px 20px 0" }}>
+        <div style={{ fontSize: 10, color: "#444", letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 12 }}>Kies training</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {Object.entries(WORKOUTS).map(([key, w]) => (
+            <div key={key} className="card" onClick={() => onStart(key)} style={{ background: "#111118", border: "1px solid #1A1A26", borderRadius: 16, padding: "16px 18px", display: "flex", alignItems: "center", gap: 14 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 10, background: `${w.color}18`, border: `1px solid ${w.color}28`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>{w.emoji}</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <span style={{ fontFamily: "'Bebas Neue'", fontSize: 24, color: w.color, letterSpacing: "0.05em" }}>{key}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: "#CCC" }}>{w.name}</span>
+                </div>
+                <div style={{ fontSize: 11, color: "#555", marginTop: 1 }}>{w.exercises.length} oefeningen · {w.exercises.reduce((s, e) => s + e.sets, 0)} sets</div>
+              </div>
+              <div style={{ color: "#2A2A38", fontSize: 20 }}>›</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ padding: "16px 20px 0" }}>
+        <button className="btn" onClick={onHistory} style={{ width: "100%", padding: "14px", borderRadius: 14, background: "#111118", border: "1px solid #1A1A26", color: "#666", fontSize: 14, fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          📊 Progressie bekijken
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function WorkoutView({ session, onUpdate, onToggle, onFinish, onBack }) {
+  const workout = WORKOUTS[session.day];
+  const totalSets = workout.exercises.reduce((s, e) => s + e.sets, 0);
+  const doneSets = workout.exercises.reduce((s, e) => s + (session.sets[e.id]?.filter(st => st.done).length || 0), 0);
+  const progress = doneSets / totalSets;
+
+  return (
+    <div style={{ paddingBottom: 120 }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 10, background: "#0A0A0F", borderBottom: "1px solid #141420", padding: "14px 18px 10px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <button className="btn" onClick={onBack} style={{ background: "#141420", border: "none", color: "#666", borderRadius: 8, padding: "6px 10px", fontSize: 13 }}>← Terug</button>
+          <div style={{ flex: 1 }}>
+            <span style={{ fontFamily: "'Bebas Neue'", fontSize: 20, color: workout.color, letterSpacing: "0.05em" }}>{session.day}</span>
+            <span style={{ fontSize: 13, color: "#777", marginLeft: 8 }}>{workout.name}</span>
+          </div>
+          <div style={{ fontSize: 12, color: "#555" }}>{doneSets}/{totalSets}</div>
+        </div>
+        <div style={{ height: 2, background: "#141420", borderRadius: 1 }}>
+          <div style={{ height: "100%", width: `${progress * 100}%`, background: workout.color, borderRadius: 1, transition: "width 0.3s" }} />
+        </div>
+      </div>
+
+      <div style={{ padding: "14px 14px 0" }}>
+        {workout.exercises.map((ex, i) => (
+          <ExerciseCard key={ex.id} exercise={ex} sets={session.sets[ex.id] || []} color={workout.color}
+            onUpdate={(si, f, v) => onUpdate(ex.id, si, f, v)} onToggle={si => onToggle(ex.id, si)} num={i + 1} />
+        ))}
+      </div>
+
+      <div style={{ position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 480, padding: "14px 18px", background: "linear-gradient(0deg, #0A0A0F 75%, transparent)", zIndex: 20 }}>
+        <button className="btn" onClick={onFinish} style={{ width: "100%", padding: "16px", borderRadius: 14, background: progress >= 1 ? workout.color : "#141420", color: progress >= 1 ? "#000" : "#444", fontSize: 15, fontWeight: 700, transition: "background 0.3s, color 0.3s" }}>
+          {progress >= 1 ? "✓ Training opslaan" : `Opslaan (${Math.round(progress * 100)}%)`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ExerciseCard({ exercise, sets, color, onUpdate, onToggle, num }) {
+  const [showInfo, setShowInfo] = useState(false);
+  const allDone = sets.length > 0 && sets.every(s => s.done);
+  const info = EXERCISE_INFO[exercise.name];
+
+  return (
+    <div style={{ background: "#111118", border: `1px solid ${allDone ? color + "50" : "#1A1A26"}`, borderRadius: 14, marginBottom: 8, overflow: "hidden", transition: "border-color 0.3s" }}>
+      <div style={{ padding: "12px 14px 8px", display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <div style={{ width: 22, height: 22, borderRadius: 5, background: allDone ? color : "#1A1A26", color: allDone ? "#000" : "#444", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0, marginTop: 2, transition: "all 0.3s" }}>{num}</div>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3, color: "#E0E0E8" }}>{exercise.name}</div>
+          <div style={{ fontSize: 11, color: "#555", marginTop: 1 }}>{exercise.sets} sets · {exercise.reps} reps</div>
+        </div>
+        {info && (
+          <button className="btn" onClick={() => setShowInfo(!showInfo)} style={{ background: showInfo ? `${color}20` : "#1A1A26", border: `1px solid ${showInfo ? color + "40" : "#252535"}`, borderRadius: 6, padding: "4px 8px", fontSize: 10, color: showInfo ? color : "#555", fontWeight: 600 }}>
+            {showInfo ? "▲" : "ℹ"} Info
+          </button>
+        )}
+      </div>
+
+      {info && showInfo && (
+        <div style={{ margin: "0 14px 10px", background: "#0D0D16", border: "1px solid #1A1A28", borderRadius: 10, padding: "10px 12px" }}>
+          <div style={{ fontSize: 12, color: "#999", lineHeight: 1.6, marginBottom: 8 }}>💡 {info.tip}</div>
+          <a href={info.youtube} target="_blank" rel="noopener noreferrer">
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#FF000012", border: "1px solid #FF000028", borderRadius: 8, padding: "7px 10px" }}>
+              <span>▶️</span>
+              <span style={{ fontSize: 12, color: "#FF4444", fontWeight: 600 }}>Bekijk video op YouTube</span>
+            </div>
+          </a>
+        </div>
+      )}
+
+      <div style={{ padding: "0 14px 10px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "24px 1fr 1fr 34px", gap: 4, marginBottom: 4 }}>
+          {["SET", "KG", "REPS", ""].map((h, i) => <div key={i} style={{ fontSize: 9, color: "#444", textAlign: "center" }}>{h}</div>)}
+        </div>
+        {sets.map((set, idx) => (
+          <div key={idx} style={{ display: "grid", gridTemplateColumns: "24px 1fr 1fr 34px", gap: 4, marginBottom: 4, alignItems: "center", opacity: set.done ? 0.35 : 1, transition: "opacity 0.2s" }}>
+            <div style={{ fontSize: 10, color: "#555", textAlign: "center", fontWeight: 700 }}>{idx + 1}</div>
+            <input type="number" value={set.weight} onChange={e => onUpdate(idx, "weight", e.target.value)} placeholder="kg" style={{ background: "#0A0A10", border: "1px solid #202030", borderRadius: 8, padding: "7px 6px", color: "#F0F0F5", fontSize: 14, textAlign: "center", width: "100%", outline: "none" }} />
+            <input type="number" value={set.reps} onChange={e => onUpdate(idx, "reps", e.target.value)} placeholder={exercise.reps} style={{ background: "#0A0A10", border: "1px solid #202030", borderRadius: 8, padding: "7px 6px", color: "#F0F0F5", fontSize: 14, textAlign: "center", width: "100%", outline: "none" }} />
+            <button className="btn" onClick={() => onToggle(idx)} style={{ width: 30, height: 30, borderRadius: 7, background: set.done ? color : "#1A1A26", color: set.done ? "#000" : "#444", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.2s" }}>✓</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HistoryView({ data, onBack, historyDay, setHistoryDay }) {
+  const workout = WORKOUTS[historyDay];
+  const sessions = Object.entries(data.sessions).filter(([, s]) => s.day === historyDay).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 8);
+
+  function getProgression(exId) {
+    return sessions.slice(0, 6).reverse().map(([, s]) => {
+      const sets = s.sets?.[exId] || [];
+      const max = Math.max(...sets.map(st => parseFloat(st.weight) || 0));
+      return max > 0 ? max : null;
+    });
+  }
+
+  return (
+    <div style={{ paddingBottom: 40 }}>
+      <div style={{ padding: "48px 20px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+        <button className="btn" onClick={onBack} style={{ background: "#141420", border: "none", color: "#666", borderRadius: 8, padding: "6px 10px", fontSize: 13 }}>← Terug</button>
+        <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 28, letterSpacing: "0.05em" }}>PROGRESSIE</h2>
+      </div>
+
+      <div style={{ display: "flex", gap: 6, padding: "0 20px 20px", overflowX: "auto" }}>
+        {Object.entries(WORKOUTS).map(([key, w]) => (
+          <button key={key} className="btn" onClick={() => setHistoryDay(key)} style={{ padding: "7px 14px", borderRadius: 9, fontSize: 12, fontWeight: 600, background: historyDay === key ? w.color : "#111118", border: `1px solid ${historyDay === key ? w.color : "#1A1A26"}`, color: historyDay === key ? "#000" : "#555", whiteSpace: "nowrap", flexShrink: 0 }}>
+            {w.emoji} {key}
+          </button>
+        ))}
+      </div>
+
+      {sessions.length === 0 ? (
+        <div style={{ textAlign: "center", color: "#444", padding: "60px 20px", fontSize: 14 }}>Nog geen sessies voor {workout.name}</div>
+      ) : (
+        <div style={{ padding: "0 16px" }}>
+          {workout.exercises.map(ex => {
+            const prog = getProgression(ex.id);
+            if (!prog.some(v => v !== null)) return null;
+            const maxVal = Math.max(...prog.filter(Boolean));
+            const minVal = Math.min(...prog.filter(Boolean));
+            return (
+              <div key={ex.id} style={{ background: "#111118", border: "1px solid #1A1A26", borderRadius: 14, padding: "14px", marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 10, color: "#CCC" }}>{ex.name}</div>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 48 }}>
+                  {prog.map((val, i) => {
+                    const h = val ? Math.max(8, ((val - minVal) / (maxVal - minVal + 1)) * 36 + 10) : 5;
+                    return (
+                      <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+                        <div style={{ fontSize: 9, color: val ? workout.color : "#333", fontWeight: 700 }}>{val || "–"}</div>
+                        <div style={{ width: "100%", height: h, borderRadius: 3, background: val ? workout.color : "#1A1A26", opacity: val ? 0.4 + (i / prog.length) * 0.6 : 1, transition: "height 0.3s" }} />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div style={{ fontSize: 10, color: "#444", marginTop: 6, textAlign: "right" }}>max: <span style={{ color: workout.color, fontWeight: 700 }}>{maxVal} kg</span></div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
